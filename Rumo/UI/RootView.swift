@@ -17,7 +17,7 @@ struct RootView: View {
     @State private var saiuEm: Date?
     @State private var capturado = UIScreen.main.isCaptured
     @State private var folha: Folha?
-    @State private var cofres = Destinos.carregarLocal()
+    @State private var cofres = Destinos.carregarComPendentes()
     @State private var aviso: String?
     @State private var gravarAposDesbloqueio = false
 
@@ -33,7 +33,7 @@ struct RootView: View {
             if cobrir { PrivacyCover() }
         }
         .sheet(item: $folha, onDismiss: recarregar) { f in
-            FolhaView(folha: f)
+            FolhaView(folha: f, recorder: recorder)
                 .overlay { if cobrir || bloqueado { PrivacyCover() } }  // a folha fica acima da raiz
         }
         .onChange(of: fase, initial: true) { _, nova in aoMudarFase(nova) }
@@ -124,7 +124,7 @@ struct RootView: View {
 
     private func recarregar() {
         pareado = Keychain.load() != nil
-        cofres = Destinos.carregarLocal()
+        cofres = Destinos.carregarComPendentes()
     }
 
     // MARK: Gravação

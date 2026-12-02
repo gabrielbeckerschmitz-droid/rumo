@@ -165,7 +165,7 @@ final class Recorder: ObservableObject {
 
     /// Metadados ao lado do áudio (`<uuid>.json`), para recuperar com o cofre e a hora certos.
     private struct Meta: Codable { var cofre: String; var inicio: Date }
-    private struct Sessao { let notaId: UUID; let url: URL; let cofre: String; let inicio: Date }
+    private struct Sessao { let notaId: UUID; let url: URL; let cofre: String; let inicio: Date; var avulso = false }
     private var sessao: Sessao?
 
     init(engine: AudioEngineProtocol,
@@ -216,7 +216,13 @@ final class Recorder: ObservableObject {
 
     // MARK: Gravar
 
-    func start(cofre: String) throws {
+    func start(cofre: String) throws { try iniciar(cofre: cofre, avulso: false) }
+
+    /// Grava um áudio que NÃO vira nota (complemento): `stopAvulso` entrega o .m4a em claro a quem guarda.
+    /// Se o app morrer no meio, a recuperação guarda o áudio como nota normal do `cofre` (nada se perde).
+    func startAvulso(cofre: String) throws { try iniciar(cofre: cofre, avulso: true) }
+
+    private func iniciar(cofre: String, avulso: Bool) throws {
         guard !gravando else { throw Erro("Já estou gravando.") }
         guard chave() != nil else { throw Erro(Self.msgSemPareamento) }
         let pasta = try pastaTemporarios()
@@ -236,8 +242,8 @@ final class Recorder: ObservableObject {
             throw error
         }
         try? FileManager.default.setAttributes(Self.protegido(), ofItemAtPath: url.path)
-        UserDefaults.standard.set(cofre, forKey: Self.chaveUltimoCofre)
-        sessao = Sessao(notaId: id, url: url, cofre: cofre, inicio: inicio)
+        if !avulso { UserDefaults.standard.set(cofre, forKey: Self.chaveUltimoCofre) }
+        sessao = Sessao(notaId: id, url: url, cofre: cofre, inicio: inicio, avulso: avulso)
         ultimoItem = nil
         ultimoErro = nil
         nivel = 0
@@ -261,6 +267,31 @@ final class Recorder: ObservableObject {
         let item = try finalizar()
         await recuperarPendentes()  // aproveita para guardar algo que tenha sobrado de antes
         return item
+    }
+
+    /// Para a gravação avulsa e entrega (m4a, duração em s) a `guardar`, que deve persistir o áudio (ex.: cifrar num Pedido).
+    /// Os temporários só são apagados depois de `guardar` terminar sem erro; se falhar, o CAF fica e a recuperação o guarda.
+    func stopAvulso(guardar: (Data, Int) throws -> Void) throws {
+        guard let s = sessao, s.avulso else { throw Erro("Não há gravação em andamento.") }
+        timer?.invalidate()
+        timer = nil
+        engine.stop()
+        sessao = nil
+        gravando = false
+        nivel = 0
+        let pasta = s.url.deletingLastPathComponent()
+        do {
+            let m4a = caminho(pasta, s.notaId, "m4a")
+            let r: Conversor.Resultado
+            do { r = try Conversor.caf(s.url, paraM4A: m4a, leitura: leituraCAF) }
+            catch is Conversor.SemAudio { limpar(pasta, s.notaId); throw Erro(Self.msgVazia) }
+            try guardar(try Data(contentsOf: m4a), Int(r.segundos.rounded()))
+            limpar(pasta, s.notaId)
+        } catch let e as Erro where e == Erro(Self.msgVazia) {
+            throw e
+        } catch {
+            throw Erro(Self.msgFalhaAoGuardar)
+        }
     }
 
     /// Para o encerramento do app (willTerminate): fecha e guarda de forma síncrona, se houver gravação.
