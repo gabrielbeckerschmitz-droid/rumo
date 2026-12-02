@@ -267,7 +267,7 @@ final class RecorderTests: XCTestCase {
         let t1 = Date(timeIntervalSince1970: 1_700_000_000), t2 = Date(timeIntervalSince1970: 1_700_005_000)
         let idA = try a.sobra(segundos: 5, cofre: "Cofre A", inicioGravacao: t1)
         let idB = try a.sobra(segundos: 3, cofre: "Cofre B", inicioGravacao: t2)
-        UserDefaults.standard.set("Cofre Z", forKey: Recorder.chaveUltimoCofre)  // não pode vazar para a recuperação
+        UserDefaults.standard.set("Cofre Z", forKey: "rumo.ultimoCofre"); try Preferencias(ultimoCofre: "Cofre Z").salvar(em: Preferencias.arquivo(base: a.base))  // não pode vazar para a recuperação
 
         let n = await a.recorder.recuperarPendentes()
         XCTAssertEqual(n, 2)
@@ -291,7 +291,7 @@ final class RecorderTests: XCTestCase {
 
     func testRecuperarSemMetadadosUsaUltimoCofre() async throws {
         let a = try AmbienteGravador()
-        UserDefaults.standard.set("Cofre U", forKey: Recorder.chaveUltimoCofre)
+        try Preferencias(ultimoCofre: "Cofre U").salvar(em: Preferencias.arquivo(base: a.base))
         let id = try a.sobra(segundos: 2, cofre: nil)
         let n = await a.recorder.recuperarPendentes()
         XCTAssertEqual(n, 1)

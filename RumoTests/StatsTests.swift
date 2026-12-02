@@ -54,14 +54,23 @@ final class StatsTests: XCTestCase {
 
     func testPCOnlineWithin15Min() {
         let agora = d("2026-11-25T12:00:00Z")
-        XCTAssertTrue(Stats.pc(ultimoResultado: agora.addingTimeInterval(-14 * 60), agora: agora).online)
-        XCTAssertEqual(Stats.pc(ultimoResultado: agora.addingTimeInterval(-14 * 60), agora: agora).texto, "PC online")
-        let off = Stats.pc(ultimoResultado: agora.addingTimeInterval(-15 * 60), agora: agora)
+        XCTAssertTrue(Stats.pc(ultimoResultado: agora.addingTimeInterval(-14 * 60), agora: agora, fila: 1).online)
+        XCTAssertEqual(Stats.pc(ultimoResultado: agora.addingTimeInterval(-14 * 60), agora: agora, fila: 1).texto, "PC online")
+        let off = Stats.pc(ultimoResultado: agora.addingTimeInterval(-15 * 60), agora: agora, fila: 1)
         XCTAssertFalse(off.online)
         XCTAssertEqual(off.texto, "PC sem resposta há 15 min")
-        XCTAssertEqual(Stats.pc(ultimoResultado: agora.addingTimeInterval(-3 * 3600), agora: agora).texto, "PC sem resposta há 3 h")
-        XCTAssertEqual(Stats.pc(ultimoResultado: agora.addingTimeInterval(-2 * 86_400), agora: agora).texto, "PC sem resposta há 2 dias")
-        XCTAssertEqual(Stats.pc(ultimoResultado: nil, agora: agora).texto, "PC sem resposta")
+        XCTAssertEqual(Stats.pc(ultimoResultado: agora.addingTimeInterval(-3 * 3600), agora: agora, fila: 1).texto, "PC sem resposta há 3 h")
+        XCTAssertEqual(Stats.pc(ultimoResultado: agora.addingTimeInterval(-2 * 86_400), agora: agora, fila: 1).texto, "PC sem resposta há 2 dias")
+        XCTAssertEqual(Stats.pc(ultimoResultado: nil, agora: agora, fila: 1).texto, "PC sem resposta")
+    }
+
+    func testPCNeutralWhenQueueEmpty() {
+        let agora = d("2026-11-25T12:00:00Z")
+        for ultimo in [nil, agora.addingTimeInterval(-3 * 86_400)] as [Date?] {
+            let s = Stats.pc(ultimoResultado: ultimo, agora: agora, fila: 0)
+            XCTAssertTrue(s.online)
+            XCTAssertEqual(s.texto, "PC online")  // sem nada esperando, o silêncio do PC não é problema
+        }
     }
 
     func testGreetingByHour() {
