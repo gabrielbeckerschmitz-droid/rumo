@@ -4,7 +4,8 @@ import SwiftUI
 struct AjustesView: View {
     @Environment(\.colorScheme) private var esquema
     @Environment(\.scenePhase) private var fase
-    @AppStorage("nomeUsuario") private var nome = ""
+    private let prefs = Prefs.shared
+    @Environment(.cobrirPrivacidade) private var cobrir
     @AppStorage("tema") private var tema = "escuro"
     @AppStorage("retencaoDias") private var dias = 30
     @State private var sincronizando = false
@@ -40,7 +41,7 @@ struct AjustesView: View {
                         .pickerStyle(.segmented)
                     }
                     bloco("Seu nome", p) {
-                        TextField("Como o Rumo deve te chamar", text: $nome)
+                        TextField("Como o Rumo deve te chamar", text: Binding(get: { prefs.nome }, set: { prefs.definirNome($0) }))
                             .font(.text(16, relativeTo: .body)).foregroundStyle(p.text.color).textContentType(.givenName)
                             .padding(12).background(p.card.color, in: RoundedRectangle(cornerRadius: Theme.Radius.cartao))
                     }
@@ -53,7 +54,7 @@ struct AjustesView: View {
             }
         }
         .sheet(isPresented: $mostrarQR) {
-            QRView().overlay { if fase != .active { PrivacyCover() } }  // a folha interna fica acima da capa da raiz
+            QRView().comCapa(cobrir || fase != .active)  // a folha interna fica acima da capa da raiz
         }
     }
 
@@ -66,9 +67,7 @@ struct AjustesView: View {
         resultado = nil
         await Sync.shared.run()
         sincronizando = false
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        resultado = Sync.shared.ultimoErro ?? "Sincronizado às \(f.string(from: Date()))."
+        resultado = Sync.shared.ultimoErro ?? "Sincronizado às \(Relogio.hora(Date()))."
     }
 
     static var versao: String {

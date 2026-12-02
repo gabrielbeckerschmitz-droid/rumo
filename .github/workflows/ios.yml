@@ -9,8 +9,10 @@ jobs:
         run: brew install xcodegen xcbeautify
       - name: Imports só da SDK da Apple
         run: |
-          grep -rhoE '^import \w+' Rumo | sort -u | tee imports.txt
-          ruim=$(sed 's/import //' imports.txt | grep -vxE 'SwiftUI|Foundation|CryptoKit|AVFoundation|LocalAuthentication|SwiftData|BackgroundTasks|Network|Security|UIKit|Combine|Observation' || true)
+          grep -rhoE '^(@preconcurrency +)?import +[A-Za-z0-9_]+' Rumo | sed -E 's/^(@preconcurrency +)?import +//' | sort -u > imports.txt
+          test -s imports.txt || { echo "Nenhum import encontrado: a checagem está quebrada"; exit 1; }
+          cat imports.txt
+          ruim=$(grep -vxE 'SwiftUI|Foundation|CryptoKit|AVFoundation|LocalAuthentication|SwiftData|BackgroundTasks|Network|Security|UIKit|Combine|Observation' imports.txt || true)
           { echo "### Imports"; tr '\n' ' ' < imports.txt; } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$ruim" ]; then echo "Import fora da lista: $ruim"; exit 1; fi
       - name: Gerar projeto

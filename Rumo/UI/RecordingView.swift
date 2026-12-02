@@ -4,7 +4,7 @@ import SwiftUI
 struct RecordingView: View {
     @Environment(\.colorScheme) private var esquema
     @ObservedObject var recorder: Recorder
-    @AppStorage(Recorder.chaveUltimoCofre) private var cofre = ""
+    private let prefs = Prefs.shared
     let aoParar: () -> Void
     @State private var historico: [Float] = []
 
@@ -22,7 +22,7 @@ struct RecordingView: View {
                     .background(Theme.turquesa.color, in: RoundedRectangle(cornerRadius: Theme.Radius.botao))
             }
             .padding(.horizontal, 18).padding(.top, 8)
-            Text(cofre).font(.display(28, relativeTo: .title)).foregroundStyle(p.text.color)
+            Text(prefs.ultimoCofre).font(.display(28, relativeTo: .title)).foregroundStyle(p.text.color)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 6)
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 0) {

@@ -7,7 +7,7 @@ struct RootView: View {
     @ObservedObject var recorder: Recorder
     @Environment(\.scenePhase) private var fase
     @Environment(\.colorScheme) private var esquema
-    @AppStorage(Recorder.chaveUltimoCofre) private var ultimoCofre = ""
+    private let prefs = Prefs.shared
 
     private let acao = AcaoRapida.shared
     private let sync = Sync.shared
@@ -25,16 +25,30 @@ struct RootView: View {
 
     var body: some View {
         let p = esquema.paleta
+        let acessivel = ConteudoVisivel.acessivel(bloqueado: bloqueado, cobrir: cobrir)
         ZStack {
             p.bg.color.ignoresSafeArea()
-            conteudo
-            if let aviso { toast(aviso, p) }
+            if ConteudoVisivel.renderizar(bloqueado: bloqueado) {  // trancado: nem existe na árvore (VoiceOver)
+                conteudo.accessibilityHidden(!acessivel)
+                if let aviso { toast(aviso, p).accessibilityHidden(!acessivel) }
+            }
             if bloqueado { LockScreen(ativo: fase == .active, aoDesbloquear: desbloquear) }
             if cobrir { PrivacyCover() }
         }
         .sheet(item: $folha, onDismiss: recarregar) { f in
-            FolhaView(folha: f, recorder: recorder)
-                .overlay { if cobrir || bloqueado { PrivacyCover() } }  // a folha fica acima da raiz
+            // a folha fica acima da raiz: precisa da própria trava/capa
+            Group {
+                if ConteudoVisivel.renderizar(bloqueado: bloqueado) {
+                    FolhaView(folha: f, recorder: recorder)
+                } else {
+                    PrivacyCover()
+                }
+            }
+            .environment(\.cobrirPrivacidade, cobrir)
+            .comCapa(!acessivel)
+        }
+        .onChange(of: recorder.ultimoItem?.notaId) { _, id in
+            if id != nil { mostrar("Guardada", segundos: 2.5) }  // inclui a parada automática por interrupção
         }
         .onChange(of: fase, initial: true) { _, nova in aoMudarFase(nova) }
         .onChange(of: acao.pedido, initial: true) { _, pedido in
@@ -54,10 +68,10 @@ struct RootView: View {
 
     @ViewBuilder
     private var conteudo: some View {
-        if !pareado {
-            PareamentoView(aoLer: { folha = .qr })
-        } else if recorder.gravando {
+        if recorder.gravando {  // antes do pareamento: o botão de parar nunca some no meio da gravação
             RecordingView(recorder: recorder, aoParar: { Task { await parar() } })
+        } else if !pareado {
+            PareamentoView(aoLer: { folha = .qr })
         } else {
             HomeView(cofres: cofres,
                      aoGravar: { cofre in Task { await comecar(cofre: cofre) } },
@@ -92,6 +106,7 @@ struct RootView: View {
         switch nova {
         case .background:
             if saiuEm == nil { saiuEm = Date() }
+            gravarAposDesbloqueio = false  // o pedido da ação rápida não sobrevive a sair do app
             Sync.shared.agendarFundo()
         case .active:
             if let s = saiuEm {
@@ -138,7 +153,7 @@ struct RootView: View {
     }
 
     private func comecarNoUltimoCofre() async {
-        guard let cofre = cofres.first(where: { $0.nome == ultimoCofre })?.nome ?? cofres.first?.nome else {
+        guard let cofre = cofres.first(where: { $0.nome == prefs.ultimoCofre })?.nome ?? cofres.first?.nome else {
             mostrar("Ainda não recebi a lista de cofres do PC. Sincronize e tente de novo.", segundos: 5)
             return
         }
@@ -154,13 +169,16 @@ struct RootView: View {
             mostrar("Libere o microfone em Ajustes > Rumo para gravar.", segundos: 5)
             return
         }
-        do { try recorder.start(cofre: cofre) } catch { mostrar(error.localizedDescription, segundos: 5) }
+        do {
+            try recorder.start(cofre: cofre)
+            prefs.definirUltimoCofre(cofre)
+        } catch { mostrar(error.localizedDescription, segundos: 5) }
     }
 
     private func parar() async {
+        guard recorder.gravando else { return }  // toque duplo
         do {
-            _ = try await recorder.stop()
-            mostrar("Guardada", segundos: 2.5)
+            _ = try await recorder.stop()  // "Guardada" vem do ultimoItem
         } catch {
             mostrar(error.localizedDescription, segundos: 5)
         }

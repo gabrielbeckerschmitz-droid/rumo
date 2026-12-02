@@ -85,7 +85,7 @@ struct Chip: View {
         Button(action: acao) {
             Text(titulo).font(.display(12, relativeTo: .caption))
                 .foregroundStyle(ativo ? p.text.color : p.text2.color)
-                .padding(.horizontal, 9).frame(minHeight: 32)
+                .padding(.horizontal, 9).frame(minHeight: 44)
                 .etiqueta(borda: ativo ? p.text.color : p.line.color)
         }
         .accessibilityAddTraits(ativo ? .isSelected : [])

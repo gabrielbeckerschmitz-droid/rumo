@@ -28,6 +28,7 @@ struct LockScreen: View {
                 }
             }
         }
+        .accessibilityAddTraits(.isModal)
         .task(id: ativo) {
             guard ativo, !tentou else { return }
             tentou = true

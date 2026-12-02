@@ -6,13 +6,13 @@ struct DigitarView: View {
     @Environment(\.colorScheme) private var esquema
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var fechar
-    @AppStorage(Recorder.chaveUltimoCofre) private var ultimoCofre = ""
+    private let prefs = Prefs.shared
     @State private var texto = ""
     @State private var cofres = Destinos.carregarComPendentes()
     @State private var escolhido: String?
     @State private var erro: String?
 
-    private var cofre: String? { escolhido ?? cofres.first { $0.nome == ultimoCofre }?.nome ?? cofres.first?.nome }
+    private var cofre: String? { escolhido ?? cofres.first { $0.nome == prefs.ultimoCofre }?.nome ?? cofres.first?.nome }
 
     var body: some View {
         let p = esquema.paleta
@@ -56,7 +56,7 @@ struct DigitarView: View {
             erro = "Não consegui guardar a nota. Tente de novo."
             return
         }
-        ultimoCofre = cofre
+        prefs.definirUltimoCofre(cofre)
         Task { await Sync.shared.run() }
         fechar()
     }

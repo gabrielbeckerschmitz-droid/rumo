@@ -71,3 +71,42 @@ struct Icone: View {
     init(_ nome: String) { self.nome = nome }
     var body: some View { Image(systemName: nome).font(.system(size: 24, weight: .regular)) }
 }
+
+/// Formatadores criados uma vez só (criar DateFormatter a cada desenho é caro).
+enum Relogio {
+    private static let hhmm: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+    private static let extenso: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.dateFormat = "EEEE, d 'de' MMMM"
+        return f
+    }()
+
+    static func hora(_ d: Date) -> String { hhmm.string(from: d) }
+
+    static func dataExtenso(_ d: Date) -> String {
+        let t = extenso.string(from: d)
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
+}
+
+private struct CobrirPrivacidadeKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// Verdadeiro quando a capa de privacidade está ativa (a raiz repassa para as folhas).
+    var cobrirPrivacidade: Bool {
+        get { self[CobrirPrivacidadeKey.self] }
+        set { self[CobrirPrivacidadeKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Capa de privacidade por cima e o conteúdo fora do VoiceOver enquanto ela está ativa.
+    func comCapa(_ cobrir: Bool) -> some View {
+        self.accessibilityHidden(cobrir).overlay { if cobrir { PrivacyCover() } }
+    }
+}

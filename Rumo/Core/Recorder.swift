@@ -152,8 +152,6 @@ final class Recorder: ObservableObject {
             set { trava.lock(); _tarefa = newValue; trava.unlock() }
         }
     }
-    /// Conveniência para a UI ("último cofre usado"); na recuperação só vale se o arquivo de metadados faltar.
-    static let chaveUltimoCofre = "rumo.ultimoCofre"
 
     private let engine: AudioEngineProtocol
     private let contextoFixo: ModelContext?
@@ -242,7 +240,6 @@ final class Recorder: ObservableObject {
             throw error
         }
         try? FileManager.default.setAttributes(Self.protegido(), ofItemAtPath: url.path)
-        if !avulso { UserDefaults.standard.set(cofre, forKey: Self.chaveUltimoCofre) }
         sessao = Sessao(notaId: id, url: url, cofre: cofre, inicio: inicio, avulso: avulso)
         ultimoItem = nil
         ultimoErro = nil
@@ -395,7 +392,7 @@ final class Recorder: ObservableObject {
             if ((atributos?[.size] as? NSNumber)?.intValue ?? 0) == 0 { limpar(pasta, notaId); continue }
             let meta = (try? Data(contentsOf: caminho(pasta, notaId, "json"))).flatMap { try? dec.decode(Meta.self, from: $0) }
             let inicio = meta?.inicio ?? (atributos?[.creationDate] as? Date) ?? agora()
-            let cofre = meta?.cofre ?? UserDefaults.standard.string(forKey: Self.chaveUltimoCofre) ?? ""
+            let cofre = meta?.cofre ?? Preferencias.carregar(de: Preferencias.arquivo(base: pasta.deletingLastPathComponent())).ultimoCofre
             if (try? guardar(caf: caf, notaId: notaId, cofre: cofre, criadoEm: inicio)) != nil { recuperados += 1 }
         }
         if recuperados > 0 { gatilhoSync() }

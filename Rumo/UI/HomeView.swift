@@ -5,8 +5,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(\.colorScheme) private var esquema
     @Query(sort: \Item.criadoEm, order: .reverse) private var itens: [Item]
-    @AppStorage("nomeUsuario") private var nome = ""
-    @AppStorage(Recorder.chaveUltimoCofre) private var ultimoCofre = ""
+    private let prefs = Prefs.shared
     private let sync = Sync.shared
 
     let cofres: [Cofre]
@@ -17,7 +16,7 @@ struct HomeView: View {
     let aoAjustes: () -> Void
 
     private var cofreAtual: String? {
-        cofres.first { $0.nome == ultimoCofre }?.nome ?? cofres.first?.nome
+        cofres.first { $0.nome == prefs.ultimoCofre }?.nome ?? cofres.first?.nome
     }
 
     var body: some View {
@@ -27,8 +26,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let erro = sync.ultimoErro { aviso(erro, p) }
                     cabecalho(p)
-                    cartoes(p)
-                    ideiasPorCofre(p)
+                    painel(p)
                     ultimaNota(p)
                 }
                 .padding(.horizontal, 18)
@@ -54,7 +52,8 @@ struct HomeView: View {
 
     private func cabecalho(_ p: Palette) -> some View {
         TimelineView(.periodic(from: .now, by: 60)) { ctx in
-            let pc = Stats.pc(ultimoResultado: itens.compactMap(\.processadoEm).max(), agora: ctx.date)
+            let fila = itens.filter { $0.estado != .processado }.count
+            let pc = Stats.pc(ultimoResultado: itens.compactMap(\.processadoEm).max(), agora: ctx.date, fila: fila)
             let hora = Calendar.current.component(.hour, from: ctx.date)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -66,7 +65,7 @@ struct HomeView: View {
                     }
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Text(Stats.saudacao(hora: hora, nome: nome))
+                    Text(Stats.saudacao(hora: hora, nome: prefs.nome))
                         .font(.display(28, relativeTo: .title)).foregroundStyle(p.text.color)
                         .minimumScaleFactor(0.7).lineLimit(2)
                     Spacer()
@@ -81,11 +80,19 @@ struct HomeView: View {
         }
     }
 
-    private func cartoes(_ p: Palette) -> some View {
+    /// Cartões e "Ideias por cofre" saem de uma única conta da semana, refeita a cada minuto.
+    private func painel(_ p: Palette) -> some View {
         TimelineView(.periodic(from: .now, by: 60)) { ctx in
             let s = Stats.semana(itens: itens, hoje: ctx.date)
-            let hoje = Stats.indiceDoDia(ctx.date)
-            HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                cartoes(s, hoje: Stats.indiceDoDia(ctx.date), p)
+                ideiasPorCofre(s, p)
+            }
+        }
+    }
+
+    private func cartoes(_ s: Stats.Semana, hoje: Int, _ p: Palette) -> some View {
+        HStack(alignment: .top, spacing: 10) {
                 VStack(spacing: 8) {
                     Rotulo("Na semana")
                     HStack(alignment: .bottom, spacing: 12) {
@@ -104,9 +111,8 @@ struct HomeView: View {
                     numero("Minutos", s.minutos, p)
                 }
                 .frame(maxWidth: .infinity)
-            }
-            .padding(.top, 16)
         }
+        .padding(.top, 16)
     }
 
     private func numero(_ rotulo: String, _ valor: Int, _ p: Palette) -> some View {
@@ -139,8 +145,7 @@ struct HomeView: View {
         .accessibilityHidden(true)
     }
 
-    private func ideiasPorCofre(_ p: Palette) -> some View {
-        let s = Stats.semana(itens: itens, hoje: Date())
+    private func ideiasPorCofre(_ s: Stats.Semana, _ p: Palette) -> some View {
         let maior = CGFloat(max(1, s.porCofre.map(\.1).max() ?? 1))
         return VStack(alignment: .leading, spacing: 9) {
             Rotulo("Ideias por cofre")
@@ -193,25 +198,15 @@ struct HomeView: View {
                 Rotulo("Cofre")
                 Spacer()
                 Button("Digitar nota", action: aoDigitar)
-                    .font(.text(12, .medium, relativeTo: .caption)).foregroundStyle(p.text2.color)
+                    .font(.text(12, .medium, relativeTo: .caption)).foregroundStyle(p.text2.color).frame(minHeight: 44)
             }
             .padding(.horizontal, 18)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(cofres, id: \.nome) { c in
-                        let ativo = c.nome == cofreAtual
-                        Button { ultimoCofre = c.nome } label: {
-                            Text(c.nome).font(.display(12, relativeTo: .caption))
-                                .foregroundStyle(ativo ? p.text.color : p.text2.color)
-                                .padding(.horizontal, 9).frame(minHeight: 32)
-                                .etiqueta(borda: ativo ? p.text.color : p.line.color)
-                        }
+                        Chip(titulo: c.nome, ativo: c.nome == cofreAtual) { prefs.definirUltimoCofre(c.nome) }
                     }
-                    Button(action: aoNovoCofre) {
-                        Text("+ Novo cofre").font(.display(12, relativeTo: .caption)).foregroundStyle(p.text2.color)
-                            .padding(.horizontal, 9).frame(minHeight: 32)
-                            .etiqueta(borda: p.line.color)
-                    }
+                    Chip(titulo: "+ Novo cofre", ativo: false, acao: aoNovoCofre)
                 }
                 .padding(.horizontal, 18)
             }
@@ -233,17 +228,7 @@ struct HomeView: View {
         d > 0 ? "+\(d) que na semana passada" : d < 0 ? "\(d) que na semana passada" : "igual à semana passada"
     }
 
-    static func hora(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        return f.string(from: d)
-    }
+    static func hora(_ d: Date) -> String { Relogio.hora(d) }
 
-    static func dataExtenso(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "EEEE, d 'de' MMMM"
-        let t = f.string(from: d)
-        return t.prefix(1).uppercased() + t.dropFirst()
-    }
+    static func dataExtenso(_ d: Date) -> String { Relogio.dataExtenso(d) }
 }

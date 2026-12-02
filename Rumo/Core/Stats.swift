@@ -48,8 +48,9 @@ enum Stats {
         (calendario.component(.weekday, from: data) + 5) % 7
     }
 
-    /// "PC online" se o último resultado chegou há menos de 15 min; senão diz há quanto tempo.
-    static func pc(ultimoResultado: Date?, agora: Date) -> (online: Bool, texto: String) {
+    /// "PC online" se o último resultado chegou há menos de 15 min ou se não há nada na fila; senão diz há quanto tempo.
+    static func pc(ultimoResultado: Date?, agora: Date, fila: Int) -> (online: Bool, texto: String) {
+        if fila == 0 { return (true, "PC online") }  // nada esperando: o silêncio do PC não é problema
         guard let u = ultimoResultado else { return (false, "PC sem resposta") }
         let seg = agora.timeIntervalSince(u)
         if seg < 15 * 60 { return (true, "PC online") }
