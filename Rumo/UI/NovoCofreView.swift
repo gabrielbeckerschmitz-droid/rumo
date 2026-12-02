@@ -16,7 +16,7 @@ struct NovoCofreView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let criado {
                     Text("\(criado) · aguardando o PC").font(.display(18, relativeTo: .headline)).foregroundStyle(p.text.color)
-                    Text("Abra a pasta como cofre no Obsidian do PC uma vez.")
+                    Text("A pasta vai ser criada no Drive do PC.")
                         .font(.text(15, relativeTo: .body)).foregroundStyle(p.text2.color)
                     Spacer()
                 } else {
@@ -28,7 +28,7 @@ struct NovoCofreView: View {
                     Toggle(isOn: $cliente) { Text("É de um cliente?").font(.text(16, .medium, relativeTo: .body)) }
                         .foregroundStyle(p.text.color).tint(esquema.destaque)
                     if let erro { Text(erro).font(.text(13, relativeTo: .footnote)).foregroundStyle(p.text.color) }
-                    Text("Depois de criado, abra a pasta como cofre no Obsidian do PC uma vez.")
+                    Text("A pasta vai ser criada no Drive do PC.")
                         .font(.text(13, relativeTo: .footnote)).foregroundStyle(p.text2.color)
                     Spacer()
                     FaixaPrincipal("Criar cofre", acao: criar) { Icone("plus") }
